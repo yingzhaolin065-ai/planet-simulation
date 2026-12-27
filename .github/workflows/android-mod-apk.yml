@@ -86,13 +86,26 @@ jobs:
         working-directory: android
         run: gradle --no-daemon testDebugUnitTest assembleDebug
 
-      - name: Verify APK was produced
-        run: test -s android/build/outputs/apk/debug/app-debug.apk
+      - name: Locate and stage the generated APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Searching Android build outputs for APK files..."
+          find android -type f -path '*/outputs/apk/*/*.apk' -size +0c -print
+          APK="$(find android -type f -path '*/outputs/apk/*/*.apk' -size +0c | head -n 1)"
+          if [ -z "$APK" ]; then
+            echo "Gradle reported success but no APK was found. Listing build outputs:"
+            find android -maxdepth 7 -type f | grep -E '(apk|output)' | head -200 || true
+            exit 1
+          fi
+          mkdir -p dist
+          cp "$APK" dist/planet-simulation-mod.apk
+          ls -lh dist/planet-simulation-mod.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: planet-simulation-android-mod-apk
-          path: android/build/outputs/apk/debug/app-debug.apk
+          path: dist/planet-simulation-mod.apk
           if-no-files-found: error
           retention-days: 7
